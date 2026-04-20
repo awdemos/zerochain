@@ -17,28 +17,23 @@ path = "src/main.rs"
 path = "src/lib.rs"
 
 [dependencies]
-zerochain-cas = { path = "../zerochain-cas" }
+zerochain-engine = { path = "../zerochain-engine" }
 zerochain-core = { path = "../zerochain-core" }
-zerochain-fs = { path = "../zerochain-fs" }
 zerochain-llm = { path = "../zerochain-llm" }
 tokio.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 anyhow.workspace = true
-async-trait.workspace = true
-chrono.workspace = true
-thiserror.workspace = true
 clap = { version = "4.0", features = ["derive", "env"] }
-base64 = "0.22"
 rmcp.workspace = true
 schemars.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
 tempfile = "3"
+tokio = { workspace = true, features = ["rt", "macros", "fs"] }
 zerochain-cas = { path = "../zerochain-cas" }
-zerochain-core = { path = "../zerochain-core" }
 zerochain-fs = { path = "../zerochain-fs" }
 zerochain-llm = { path = "../zerochain-llm" }
-tokio = { workspace = true, features = ["rt", "macros", "fs"] }
