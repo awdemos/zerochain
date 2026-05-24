@@ -10,6 +10,7 @@ repository.workspace = true
 description = "Copy-on-write filesystem abstraction (Btrfs, APFS, directory fallback)"
 
 [dependencies]
+zerochain-error = { path = "../zerochain-error" }
 async-trait.workspace = true
 serde.workspace = true
 tokio.workspace = true
