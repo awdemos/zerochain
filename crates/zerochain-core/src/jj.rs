@@ -126,7 +126,7 @@ impl VersionControl for JjVcs {
     async fn log(&self, path: &Path, limit: usize) -> Result<Vec<CommitEntry>> {
         Self::require_jj()?;
 
-        let template = r#"change_id ++ "\n" ++ commit_id ++ "\n" ++ author ++ "\n" ++ description ++ "\n" ++ committer.timestamp() ++ "\n---ENTRY---\n""#;
+        let template = r#"change_id ++ "\n" ++ commit_id ++ "\n" ++ author ++ "\n" ++ description ++ "\n" ++ committer.timestamp() ++ "\n---ZEROCHAIN_JJ_ENTRY---\n"#;
 
         let output = tokio::process::Command::new("jj")
             .args([
@@ -149,36 +149,7 @@ impl VersionControl for JjVcs {
         }
 
         let text = String::from_utf8_lossy(&output.stdout);
-        let mut entries = Vec::new();
-
-        for entry_text in text.split("---ENTRY---") {
-            let lines: Vec<&str> = entry_text.lines().collect();
-            if lines.len() >= 4 {
-                let change_id = lines[0].trim().to_string();
-                if change_id.is_empty() {
-                    continue;
-                }
-                let commit_id_str = lines[1].trim();
-                let commit_id = if commit_id_str.is_empty() || commit_id_str.contains('(') {
-                    None
-                } else {
-                    Some(commit_id_str.to_string())
-                };
-                let author = lines[2].trim().to_string();
-                let message = lines[3].trim().to_string();
-                let timestamp = lines.get(4).map(|s| s.trim().to_string());
-
-                entries.push(CommitEntry {
-                    change_id,
-                    commit_id,
-                    author,
-                    message,
-                    timestamp,
-                });
-            }
-        }
-
-        Ok(entries)
+        Ok(parse_jj_log(&text))
     }
 
     async fn export_bundle(&self, path: &Path, output_path: &Path) -> Result<()> {
@@ -289,6 +260,65 @@ impl VersionControl for JjVcs {
     async fn is_available(&self) -> bool {
         is_jj_installed().await
     }
+}
+
+/// Parse `jj log` template output into [`CommitEntry`]s.
+///
+/// Entries are separated by a line containing exactly
+/// `---ZEROCHAIN_JJ_ENTRY---` (unique enough that a description containing
+/// `---ENTRY---` cannot collide). Within an entry the first three lines are
+/// change_id, commit_id and author; the last line is the timestamp; every
+/// line between them is the description, so multi-line descriptions are
+/// preserved instead of truncated at the first newline.
+fn parse_jj_log(text: &str) -> Vec<CommitEntry> {
+    const SEP: &str = "---ZEROCHAIN_JJ_ENTRY---";
+    let mut entries = Vec::new();
+
+    let flush = |acc: &mut Vec<CommitEntry>, body: &str| {
+        let lines: Vec<&str> = body.lines().collect();
+        // Need at least change_id, commit_id, author, timestamp.
+        if lines.len() < 4 {
+            return;
+        }
+        let change_id = lines[0].trim().to_string();
+        if change_id.is_empty() {
+            return;
+        }
+        let commit_id_str = lines[1].trim();
+        let commit_id = if commit_id_str.is_empty() || commit_id_str.contains('(') {
+            None
+        } else {
+            Some(commit_id_str.to_string())
+        };
+        let author = lines[2].trim().to_string();
+        let timestamp = lines[lines.len() - 1].trim().to_string();
+        // Description = everything between author line and timestamp line.
+        let message = lines[3..lines.len() - 1].join("\n").trim().to_string();
+
+        acc.push(CommitEntry {
+            change_id,
+            commit_id,
+            author,
+            message,
+            timestamp: if timestamp.is_empty() { None } else { Some(timestamp) },
+        });
+    };
+
+    let mut current = String::new();
+    for line in text.lines() {
+        if line.trim() == SEP {
+            flush(&mut entries, &current);
+            current.clear();
+        } else {
+            current.push_str(line);
+            current.push('\n');
+        }
+    }
+    if !current.trim().is_empty() {
+        flush(&mut entries, &current);
+    }
+
+    entries
 }
 
 #[derive(Debug, Clone)]
@@ -592,5 +622,45 @@ mod tests {
     fn dag_mutation_message() {
         let msg = format!("dag: {} {}", "inserted", "01b_review");
         assert_eq!(msg, "dag: inserted 01b_review");
+    }
+
+    #[test]
+    fn parse_jj_log_multiline_description() {
+        // Multi-line descriptions must survive intact, and a description
+        // containing the old ---ENTRY--- separator must not collide.
+        let text = concat!(
+            "abc123\ndef456\nTest <t@example.com>\n",
+            "first line\nsecond line ---ENTRY--- still here\nthird line\n",
+            "2025-01-01T00:00:00\n",
+            "---ZEROCHAIN_JJ_ENTRY---\n",
+            "ghi789\n\nAuthor <a@example.com>\n",
+            "desc with (paren) commit id\n",
+            "2025-01-02T00:00:00\n",
+            "---ZEROCHAIN_JJ_ENTRY---\n",
+        );
+        let entries = parse_jj_log(text);
+        assert_eq!(entries.len(), 2);
+
+        assert_eq!(entries[0].change_id, "abc123");
+        assert_eq!(entries[0].commit_id.as_deref(), Some("def456"));
+        assert_eq!(
+            entries[0].message,
+            "first line\nsecond line ---ENTRY--- still here\nthird line"
+        );
+        assert_eq!(entries[0].timestamp.as_deref(), Some("2025-01-01T00:00:00"));
+
+        assert_eq!(entries[1].change_id, "ghi789");
+        // Empty commit id line -> None.
+        assert_eq!(entries[1].commit_id, None);
+        assert_eq!(entries[1].message, "desc with (paren) commit id");
+        assert_eq!(entries[1].timestamp.as_deref(), Some("2025-01-02T00:00:00"));
+    }
+
+    #[test]
+    fn parse_jj_log_single_line_description_unchanged() {
+        let text = "aaa\nbbb\nauth\nsimple msg\n2025-01-01T00:00:00\n---ZEROCHAIN_JJ_ENTRY---\n";
+        let entries = parse_jj_log(text);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].message, "simple msg");
     }
 }
