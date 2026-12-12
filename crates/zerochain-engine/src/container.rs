@@ -77,6 +77,10 @@ impl ContainerExecutor {
             "--rm".to_string(),
             "--name".to_string(),
             container_name.clone(),
+            // Isolation: no network access, read-only root filesystem.
+            "--network".to_string(),
+            "none".to_string(),
+            "--read-only".to_string(),
         ];
 
         args.push("-v".to_string());
@@ -233,8 +237,14 @@ fn which_exists(cmd: &str) -> bool {
 
 #[must_use]
 pub fn default_stage_image() -> String {
-    std::env::var("ZEROCHAIN_STAGE_IMAGE")
-        .unwrap_or_else(|_| "cgr.dev/chainguard/wolfi-base:latest".into())
+    // Pinned by digest: wolfi-base publishes no semver tags, and an
+    // unpinned `latest` lets a registry update change stage behavior
+    // silently. Verified 2026-12-12 via `skopeo inspect` against
+    // cgr.dev/chainguard/wolfi-base:latest. Override with
+    // ZEROCHAIN_STAGE_IMAGE to move to a newer digest.
+    std::env::var("ZEROCHAIN_STAGE_IMAGE").unwrap_or_else(|_| {
+        "cgr.dev/chainguard/wolfi-base@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b".into()
+    })
 }
 
 #[must_use]

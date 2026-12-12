@@ -11,6 +11,14 @@ use crate::tool::Tool;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MAX_TIMEOUT_MS: u64 = 120_000;
 
+// TRUST BOUNDARY: ALLOWED_COMMANDS is a program allowlist, not a sandbox.
+// It includes full interpreters (python3, python, node) and build tools
+// (cargo, rustc), any of which can execute arbitrary code and read/write
+// the workspace; the metacharacter filter below only guards argument
+// splitting, not what the program itself does. Fine when workflow stages
+// are trusted; a task file (untrusted text) requesting this tool gets full
+// user code execution. If stages are untrusted, drop the interpreters or
+// run the tool inside the container executor instead.
 const ALLOWED_COMMANDS: &[&str] = &[
     "cat", "ls", "echo", "grep", "find", "jj", "git", "cargo", "rustc", "python3", "python", "node",
 ];
@@ -158,11 +166,19 @@ impl Tool for ShellTool {
         let args: Vec<&str> = tokens.iter().skip(1).map(|s| s.as_str()).collect();
 
         let timeout = Duration::from_millis(timeout_ms);
-        let mut child = Command::new(program)
+        let mut child_cmd = Command::new(program);
+        child_cmd
             .args(&args)
             .current_dir(&root)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
+            // Drop the child if this future is cancelled.
+            .kill_on_drop(true);
+        // Run in its own process group so a timeout can kill the whole
+        // group (interpreter children included).
+        #[cfg(unix)]
+        child_cmd.process_group(0);
+        let mut child = child_cmd
             .spawn()
             .map_err(|e| ZerochainError::Io {
                 path: Path::new(program).to_path_buf(),
@@ -197,6 +213,15 @@ impl Tool for ShellTool {
                 source: e,
             }),
             Err(_) => {
+                // Kill the whole process group, not just the direct child:
+                // interpreters (python3, node) spawn children that would
+                // otherwise survive the timeout.
+                #[cfg(unix)]
+                if let Some(pid) = child.id() {
+                    unsafe {
+                        libc::killpg(pid as i32, libc::SIGKILL);
+                    }
+                }
                 let _ = child.start_kill();
                 Err(ZerochainError::Other {
                     message: format!("command timed out after {timeout_ms}ms"),
