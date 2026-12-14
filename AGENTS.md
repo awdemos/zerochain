@@ -56,6 +56,10 @@ make build     # dagger call build
 make docker    # produce zerochaind-image.tar
 ```
 
+## ICM alignment
+
+zerochain workflows are ICM-shaped: numbered stage dirs, CONTEXT.md contracts, small entry files, plain markdown state. `zerochain icm check <path>` validates any tree against the ICM invariants (entry file, contract sections, link resolution, check.md verdicts) and exits non-zero on findings. It is read-only and does not touch the contribution graph or jj. See `docs/superpowers/specs/2026-12-09-icm-support-design.md`.
+
 ## Key conventions
 
 - Rust edition 2021, workspace MSRV roughly nightly 1.90+ (check `rust-toolchain.toml` if present).
@@ -88,3 +92,7 @@ For full CI parity locally (requires Dagger):
 ```bash
 make ci
 ```
+
+## CI policy
+
+Never use GitHub Actions in this project. Do not create or commit `.github/workflows/` files, ever. If automation is needed, run it locally.
