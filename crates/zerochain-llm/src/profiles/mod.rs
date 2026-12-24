@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn profile_name_for_model_generic() {
         assert_eq!(profile_name_for_model("gpt-4o"), "generic");
-        assert_eq!(profile_name_for_model("claude-3"), "generic");
+        assert_eq!(profile_name_for_model("assistant-model-3"), "generic");
     }
 
     #[test]
