@@ -1,9 +1,9 @@
 # zerochain
 
 <!-- product-intro-video -->
-<a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-intro.mp4"><img src="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-preview.gif" alt="Zerochain intro video preview (click for full video with sound)" width="100%"></a>
+<a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-intro.mp4?v=3"><img src="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-preview.gif?v=3" alt="Zerochain intro video preview (click for full video with sound)" width="100%"></a>
 
-<p align="center"><a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-intro.mp4">Watch or download the intro video with sound (MP4)</a> | <a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-poster.jpg">Poster image</a></p>
+<p align="center"><a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-intro.mp4?v=3">Watch or download the intro video with sound (MP4)</a> | <a href="https://github.com/awdemos/zerochain/releases/download/intro-video/awdemos-zerochain-poster.jpg?v=3">Poster image</a></p>
 <!-- /product-intro-video -->
 
 
