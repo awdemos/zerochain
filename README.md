@@ -1,5 +1,7 @@
 # zerochain
 
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/awdemos)
+
 Multi-agent orchestration where the filesystem is the shared state. A workflow is a directory of numbered stage folders, each stage reads its inputs, calls a language model, and writes its result to disk for the next stage to pick up.
 
 [![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
